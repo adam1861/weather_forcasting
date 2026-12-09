@@ -474,3 +474,20 @@ label{ display:block; margin:8px 0 6px; color: var(--muted); font-size:.92rem; }
   .dashboard{ grid-column: 2; }
 }
 
+
+/* Keep source labels readable at narrow viewport widths. */
+.container > *, .selector, .dashboard, .card__body { min-width: 0; }
+.weather-card__header { gap: 12px; flex-wrap: wrap; }
+#forecastSource { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .dashboard__header { gap: 12px; flex-wrap: wrap; }
+  .selector--coords .actions { flex-wrap: wrap; }
+  .map__coords { flex-wrap: wrap; }
+}
+@media (max-width: 767px) {
+  .navbar { flex-wrap: wrap; }
+  .navbar .brand { flex: 1; }
+  .navbar .toggles { order: 1; }
+  .navbar .search { order: 2; width: 100%; margin: 0; }
+  .search__input { width: 100%; min-width: 0; }
+}

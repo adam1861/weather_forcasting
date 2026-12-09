@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="icon" href="assets/icons/weather-sun.svg">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.openstreetmap.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src https://fonts.gstatic.com; script-src 'self' https://unpkg.com; connect-src 'self' https://api.openweathermap.org https://weather.visualcrossing.com https://geocoding-api.open-meteo.com;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.openstreetmap.org https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src https://fonts.gstatic.com; script-src 'self' https://unpkg.com; connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 https://geocoding-api.open-meteo.com;">
 </head>
 <body>
   <div class="bg-grid"></div>
@@ -95,7 +95,7 @@
           <input id="datePicker" class="input date-picker" type="date" aria-describedby="dateHelp">
           <div class="date-display" id="dateDisplay"></div>
         </div>
-        <p id="dateHelp" class="help">Select a date for weather forecast (up to 7 days ahead).</p>
+        <p id="dateHelp" class="help">Today through 7 days ahead in the selected location’s timezone. The API validates the range; initial date uses your device time.</p>
       </div>
 
       <div class="selector selector--map" aria-label="Map selection">
@@ -109,17 +109,19 @@
 
     <section class="dashboard" aria-labelledby="dashboard-heading">
       <div class="dashboard__header">
-        <h2 id="dashboard-heading">Weather Prediction</h2>
+        <h2 id="dashboard-heading">Weather Forecast</h2>
         <button id="predictBtn" class="btn btn--primary">
-          <span class="btn__content">Predict the Weather</span>
+          <span class="btn__content">Get Forecast</span>
           <span class="spinner" aria-hidden="true"></span>
         </button>
       </div>
 
+      <p id="forecastSource" class="help" role="status">Forecast source: Open-Meteo. Select a location and date, then get a forecast.</p>
+      <p class="help">Hourly values: Open-Meteo. Condition, visibility category and comfort: app rules. Scores and temperature offsets below are illustrative app calculations, not additional forecasts. XGBoost is an unverified experiment and is not used here.</p>
       <!-- Current Weather Card -->
       <div class="weather-card current-weather">
         <div class="weather-card__header">
-          <h3>CURRENT WEATHER</h3>
+          <h3>LOCAL-NOON FORECAST · OPEN-METEO</h3>
           <span class="weather-card__time" id="currentTime">—</span>
         </div>
         <div class="weather-card__content">
@@ -132,14 +134,14 @@
               <span class="temp-unit">°C</span>
             </div>
             <div class="weather-details">
-              <p class="realfeel">RealFeel® <span id="currentFeelsLike">—</span>°</p>
-              <p class="condition" id="currentCondition">Partly sunny</p>
-              <button class="more-details">MORE DETAILS ></button>
+              <p class="realfeel">Apparent temperature <span id="currentFeelsLike">—</span>°</p>
+              <p class="condition" id="currentCondition">Awaiting forecast</p>
+
             </div>
           </div>
           <div class="weather-metrics">
             <div class="metric">
-              <span class="metric-label">RealFeel Shade™</span>
+              <span class="metric-label">Shade estimate (app: feels-like − 2°C)</span>
               <span class="metric-value" id="shadeTemp">—</span>
             </div>
             <div class="metric">
@@ -191,7 +193,7 @@
       <!-- Tonight's Weather Card -->
       <div class="weather-card tonight-weather">
         <div class="weather-card__header">
-          <h3>TONIGHT'S WEATHER</h3>
+          <h3>ILLUSTRATIVE TEMPERATURE OFFSETS</h3>
           <span class="weather-card__date" id="tonightDate">—</span>
         </div>
         <div class="weather-card__content">
@@ -200,8 +202,8 @@
               <span class="icon" data-icon="moon" aria-hidden="true"></span>
             </div>
             <div class="tonight-details">
-              <p class="tonight-condition">Clear</p>
-              <p class="tonight-temp">Lo: <span id="tonightLow">—</span>°</p>
+              <p class="tonight-condition">App estimate: noon temperature − 8°C (−5°C if ≤ 0°C)</p>
+              <p class="tonight-temp">Estimate: <span id="tonightLow">—</span>°</p>
             </div>
           </div>
           <div class="tomorrow-preview">
@@ -209,8 +211,8 @@
               <span class="icon" data-icon="sun" aria-hidden="true"></span>
             </div>
             <div class="tomorrow-details">
-              <p class="tomorrow-condition">Tomorrow: Mostly sunny and pleasant</p>
-              <p class="tomorrow-temp">Hi: <span id="tomorrowHigh">—</span>°</p>
+              <p class="tomorrow-condition">App estimate: noon temperature + 3°C (+2°C if ≤ 0°C)</p>
+              <p class="tomorrow-temp">Estimate: <span id="tomorrowHigh">—</span>°</p>
             </div>
           </div>
         </div>
@@ -221,29 +223,29 @@
         <article class="card" data-kind="sunny" aria-live="polite">
           <div class="card__icon" aria-hidden="true"><span class="icon" data-icon="sun"></span></div>
           <div class="card__body">
-            <h3>Sunny Probability</h3>
-            <p class="value"><span id="probSunny">0</span><span class="unit">%</span></p>
+            <h3>Sun score · app heuristic</h3>
+            <p class="value"><span id="probSunny">—</span><span class="unit">%</span></p>
           </div>
         </article>
         <article class="card" data-kind="rainy" aria-live="polite">
           <div class="card__icon" aria-hidden="true"><span class="icon" data-icon="rain"></span></div>
           <div class="card__body">
-            <h3>Rainy Probability</h3>
-            <p class="value"><span id="probRainy">0</span><span class="unit">%</span></p>
+            <h3>Precipitation probability · Open-Meteo</h3>
+            <p class="value"><span id="probRainy">—</span><span class="unit">%</span></p>
           </div>
         </article>
         <article class="card" data-kind="snowy" aria-live="polite">
           <div class="card__icon" aria-hidden="true"><span class="icon" data-icon="snow"></span></div>
           <div class="card__body">
-            <h3>Snowy Probability</h3>
-            <p class="value"><span id="probSnowy">0</span><span class="unit">%</span></p>
+            <h3>Snow score · app heuristic</h3>
+            <p class="value"><span id="probSnowy">—</span><span class="unit">%</span></p>
           </div>
         </article>
         <article class="card" data-kind="storm" aria-live="polite">
           <div class="card__icon" aria-hidden="true"><span class="icon" data-icon="storm"></span></div>
           <div class="card__body">
-            <h3>Storm Probability</h3>
-            <p class="value"><span id="probStorm">0</span><span class="unit">%</span></p>
+            <h3>Storm score · app heuristic</h3>
+            <p class="value"><span id="probStorm">—</span><span class="unit">%</span></p>
           </div>
         </article>
       </div>
@@ -253,7 +255,8 @@
   </main>
 
   <footer class="site-footer" role="contentinfo">
-    <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p>
+    <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Adapted to local noon with app rules.</p>
+    <p>Location search: GeoNames via Open-Meteo · Map: OpenStreetMap contributors</p>
     <p>© <span id="year"></span> Weaza Nasa</p>
   </footer>
 

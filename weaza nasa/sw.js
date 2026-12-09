@@ -1,4 +1,4 @@
-const CACHE = 'weaza-v1';
+const CACHE = 'weaza-v2-provenance';
 const ASSETS = [
   './',
   './index.html',
