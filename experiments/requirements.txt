@@ -1,0 +1,7 @@
+# Optional historical inference dependencies; original environment was not recorded.
+# These ranges are not a reproducible training environment.
+numpy>=1.26,<3
+pandas>=2.2,<3
+scikit-learn>=1.5,<2
+xgboost-cpu>=3,<4
+joblib>=1.4,<2

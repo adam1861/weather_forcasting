@@ -1,0 +1,46 @@
+{
+  "data": {
+    "comfort_index": {
+      "comfort_level": "Comfortable"
+    },
+    "field_sources": {
+      "condition_visibility_comfort": "App rules from weather_code, visibility metres, apparent temperature and humidity",
+      "hourly": "Open-Meteo at forecast_time; precipitation_probability covers any precipitation",
+      "snow_storm": "App heuristics from weather_code and precipitation_probability; not calibrated probabilities"
+    },
+    "forecast_time": "2026-12-09T12:00",
+    "humidity": {
+      "percentage": 35.0
+    },
+    "precipitation": {
+      "rain_probability": 0,
+      "rain_rate": 0.0,
+      "snow_probability": 0
+    },
+    "pressure": {
+      "value": 1026.6
+    },
+    "requested_location": {
+      "latitude": 33.5731,
+      "longitude": -7.5898
+    },
+    "retrieved_at": "2026-12-09T19:20:21.394164+00:00",
+    "source": "Open-Meteo",
+    "source_url": "https://open-meteo.com/",
+    "temperature": {
+      "air_temperature": 18.7,
+      "feels_like": 16.2
+    },
+    "timezone": "Africa/Casablanca",
+    "weather_conditions": {
+      "primary": "Sun",
+      "storm_probability": 0,
+      "visibility": "Fair"
+    },
+    "wind": {
+      "gusts": 5.1,
+      "speed": 1.62
+    }
+  },
+  "success": true
+}

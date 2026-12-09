@@ -1,8 +1,7 @@
 import json
-from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
-from weather_forecast import forecast_for_location
+from weather_forecast import forecast_response
 
 
 def _send_json(response, status, body):
@@ -26,37 +25,8 @@ class handler(BaseHTTPRequestHandler):
                 return _send_json(self, 400, {"error": "Invalid request body"})
 
             data = json.loads(self.rfile.read(content_length))
-            if not isinstance(data, dict) or not all(
-                key in data for key in ("date", "latitude", "longitude")
-            ):
-                return _send_json(
-                    self,
-                    400,
-                    {"error": "Missing required fields: date, latitude, longitude"},
-                )
-
-            latitude = float(data["latitude"])
-            longitude = float(data["longitude"])
-            if not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
-                return _send_json(
-                    self,
-                    400,
-                    {"error": "Invalid coordinates. Latitude must be between -90 and 90, longitude between -180 and 180"},
-                )
-
-            forecast_day = datetime.strptime(str(data["date"])[:10], "%Y-%m-%d").date()
-            today = date.today()
-            if forecast_day < today - timedelta(days=1):
-                return _send_json(self, 400, {"error": "Cannot forecast weather for past dates"})
-            if forecast_day > today + timedelta(days=8):
-                return _send_json(
-                    self, 400, {"error": "Cannot forecast weather more than 7 days ahead"}
-                )
-
-            weather_data = forecast_for_location(
-                forecast_day.isoformat(), latitude, longitude
-            )
-            return _send_json(self, 200, {"success": True, "data": weather_data})
+            body, status = forecast_response(data)
+            return _send_json(self, status, body)
         except (TypeError, ValueError, json.JSONDecodeError) as error:
             return _send_json(self, 400, {"error": f"Invalid input: {error}"})
         except Exception as error:

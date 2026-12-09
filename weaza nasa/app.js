@@ -64,7 +64,7 @@ class WeatherApp {
 
     // Add tile layer
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors',
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       maxZoom: 19
     }).addTo(this.map);
 
@@ -277,10 +277,12 @@ class WeatherApp {
     datePicker.value = toDateValue(today);
     dateDisplay.textContent = today.toLocaleDateString();
     
-    // Set max date to 7 days from today
+    // Allow device/location date differences; the API enforces the exact local range.
     const maxDate = new Date(today);
-    maxDate.setDate(maxDate.getDate() + 7);
-    datePicker.min = toDateValue(today);
+    maxDate.setDate(maxDate.getDate() + 8);
+    const earliest = new Date(today);
+    earliest.setDate(earliest.getDate() - 1);
+    datePicker.min = toDateValue(earliest);
     datePicker.max = toDateValue(maxDate);
     
     // Update display when date changes
@@ -311,10 +313,14 @@ class WeatherApp {
   }
 
   async predictWeather() {
-    if (!this.currentCoords) {
-      this.showApiError('Please select a location first by clicking on the map or entering coordinates.');
+    const latText = document.getElementById('lat').value.trim();
+    const lngText = document.getElementById('lng').value.trim();
+    const lat = Number(latText), lng = Number(lngText);
+    if (!latText || !lngText || !Number.isFinite(lat) || !Number.isFinite(lng) || !this.isValidCoordinate(lat, lng)) {
+      this.showApiError('Enter valid coordinates: latitude −90..90, longitude −180..180.');
       return;
     }
+    this.currentCoords = { lat, lng };
 
     const button = document.getElementById('predictBtn');
     const buttonContent = button.querySelector('.btn__content');
@@ -323,25 +329,14 @@ class WeatherApp {
     
     // Show loading state
     button.disabled = true;
-    buttonContent.textContent = 'Predicting...';
+    buttonContent.textContent = 'Fetching forecast...';
     spinner.style.display = 'inline-block';
     
     try {
-      const today = new Date();
-      const selectedParts = datePicker.value.split('-').map(Number);
-      const todayParts = [today.getFullYear(), today.getMonth() + 1, today.getDate()];
-      const selectedUtc = Date.UTC(selectedParts[0], selectedParts[1] - 1, selectedParts[2]);
-      const todayUtc = Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]);
-      const daysFromNow = Math.round((selectedUtc - todayUtc) / (1000 * 60 * 60 * 24));
-      
-      // Validate date range
-      if (daysFromNow < 0) {
-        throw new Error('Cannot predict weather for past dates');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(datePicker.value)) {
+        throw new Error('Select a valid forecast date');
       }
-      if (daysFromNow > 7) {
-        throw new Error('Cannot predict weather more than 7 days ahead');
-      }
-      
+      // The API validates the range against the location timezone, not the device timezone.
       // Get weather data
       const weatherData = await this.fetchWeatherData();
       
@@ -351,11 +346,12 @@ class WeatherApp {
       }
     } catch (error) {
       this.showApiError(`Failed to get weather forecast: ${error.message}. Please check your internet connection and try again.`);
+      document.getElementById('forecastSource').textContent = `Request failed. ${this.lastForecastSummary || 'No forecast loaded.'}`;
       console.error('Weather forecast error:', error);
     } finally {
       // Hide loading state
       button.disabled = false;
-      buttonContent.textContent = 'Predict the Weather';
+      buttonContent.textContent = 'Get Forecast';
       spinner.style.display = 'none';
     }
   }
@@ -397,27 +393,31 @@ class WeatherApp {
     }
   }
 
-  convertForecastDataToWeather(modelData) {
+  convertForecastDataToWeather(forecastData) {
     // Convert the location-specific hourly forecast to the display format.
     return {
-      temp: Math.round(modelData.temperature.air_temperature),
-      feelslike: Math.round(modelData.temperature.feels_like),
-      humidity: Math.round(modelData.humidity.percentage),
-      conditions: this.getWeatherCondition(modelData.weather_conditions.primary),
-      precip: modelData.precipitation.rain_rate,
-      precipprob: modelData.precipitation.rain_probability,
-      windSpeed: modelData.wind.speed,
-      windGusts: modelData.wind.gusts ?? modelData.wind.speed * 1.3,
-      pressure: modelData.pressure.value,
-      visibility: modelData.weather_conditions.visibility,
-      stormProb: modelData.weather_conditions.storm_probability,
-      snowProb: modelData.precipitation.snow_probability,
-      comfortLevel: modelData.comfort_index.comfort_level
+      source: forecastData.source || 'Open-Meteo',
+      forecastTime: forecastData.forecast_time,
+      timezone: forecastData.timezone,
+      location: forecastData.requested_location || this.currentCoords,
+      temp: Math.round(forecastData.temperature.air_temperature),
+      feelslike: Math.round(forecastData.temperature.feels_like),
+      humidity: Math.round(forecastData.humidity.percentage),
+      conditions: this.getWeatherCondition(forecastData.weather_conditions.primary),
+      precip: forecastData.precipitation.rain_rate,
+      precipprob: forecastData.precipitation.rain_probability,
+      windSpeed: forecastData.wind.speed,
+      windGusts: forecastData.wind.gusts,
+      pressure: forecastData.pressure.value,
+      visibility: forecastData.weather_conditions.visibility,
+      stormProb: forecastData.weather_conditions.storm_probability,
+      snowProb: forecastData.precipitation.snow_probability,
+      comfortLevel: forecastData.comfort_index.comfort_level
     };
   }
 
   getWeatherCondition(primary) {
-    // Convert model primary condition to display-friendly text
+    // Convert the app condition category to display-friendly text
     const conditions = {
       'Sun': 'Sunny',
       'Rain': 'Rainy', 
@@ -439,9 +439,9 @@ class WeatherApp {
     document.getElementById('currentCondition').textContent = data.conditions || 'Partly sunny';
     document.getElementById('shadeTemp').textContent = Math.round(data.feelslike - 2) + '°';
     
-    // Update wind data with real model data
+    // Update wind data with real Open-Meteo data
     const windSpeed = Math.round(data.windSpeed || 0);
-    const windGusts = Math.round(data.windGusts || windSpeed * 1.3);
+    const windGusts = Math.round(data.windGusts);
     document.getElementById('windSpeed').textContent = `${windSpeed} m/s`;
     document.getElementById('windGusts').textContent = `${windGusts} m/s`;
     
@@ -451,36 +451,35 @@ class WeatherApp {
     document.getElementById('visibility').textContent = data.visibility || 'Good';
     document.getElementById('comfortLevel').textContent = data.comfortLevel || 'Pleasant';
     
-    // Update tonight's weather (using model data for realistic estimates)
+    // Illustrative arithmetic offsets; not forecasts for tonight or tomorrow.
     const tonightLow = Math.round(data.temp - (data.temp > 0 ? 8 : 5));
     const tomorrowHigh = Math.round(data.temp + (data.temp > 0 ? 3 : 2));
     document.getElementById('tonightLow').textContent = tonightLow;
     document.getElementById('tomorrowHigh').textContent = tomorrowHigh;
     
-    // Update current time
-    const now = new Date();
-    document.getElementById('currentTime').textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-    
-    // Update tonight's date
-    const tonight = new Date(now);
-    tonight.setDate(tonight.getDate() + 1);
-    document.getElementById('tonightDate').textContent = tonight.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'});
-    
-    // Calculate and display probabilities from model data
-    const probabilities = this.calculateWeatherProbabilitiesFromModel(data);
+    const coords = data.location;
+    this.lastForecastSummary =
+      `Source: ${data.source} · Valid at ${data.forecastTime.replace('T', ' ')} (${data.timezone}) · ` +
+      `Requested coordinates: ${coords.latitude ?? coords.lat}, ${coords.longitude ?? coords.lng}`;
+    document.getElementById('forecastSource').textContent = this.lastForecastSummary;
+    document.getElementById('currentTime').textContent = `${data.forecastTime.replace('T', ' ')} · ${data.timezone}`;
+    document.getElementById('tonightDate').textContent = 'Derived from selected noon; not night/day forecasts';
+
+    // Calculate and display probabilities from Open-Meteo data
+    const probabilities = this.calculateWeatherScores(data);
     document.getElementById('probSunny').textContent = Math.round(probabilities.sunny);
     document.getElementById('probRainy').textContent = Math.round(probabilities.rainy);
     document.getElementById('probSnowy').textContent = Math.round(probabilities.snowy);
     document.getElementById('probStorm').textContent = Math.round(probabilities.storm);
   }
 
-  calculateWeatherProbabilitiesFromModel(data) {
-    // Use model data directly for probabilities
+  calculateWeatherScores(data) {
+    // Provider precipitation probability plus app-derived snow/storm scores.
     const rainProb = data.precipprob || 0;
     const snowProb = data.snowProb || 0;
     const stormProb = data.stormProb || 0;
     
-    // Calculate sunny probability as inverse of other conditions
+    // Illustrative complement score, not a sunshine probability.
     const otherProbs = rainProb + snowProb + stormProb;
     const sunnyProb = Math.max(0, 100 - otherProbs);
     
